@@ -34,9 +34,12 @@ angle, is 13 words, and turns on "corrects it in public".
 
 The program re-checks the chosen line against the sealed scorer's
 gate (UTF-8 text, 1 to 100 characters, not only whitespace, a single
-line, under fifteen words) before writing it out. It needs no
-network, takes no input, and uses no randomness, so two runs produce
-byte-identical output.
+line, under fifteen words) before writing it out, and reads the file
+back after the write: what landed on disk must be byte-identical to
+the sealed line, and is re-checked against the gate, so a partial or
+mangled write fails loudly instead of silently submitting the wrong
+text. It needs no network, takes no input, and uses no randomness, so
+two runs produce byte-identical output.
 """
 
 from dataclasses import dataclass
@@ -165,6 +168,14 @@ def main() -> None:
     out = Path(os.environ.get("OUTPUT_PATH", "/output/entry.txt"))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(TAGLINE, encoding="utf-8")
+    # Read-back verification (second revision pass): the bytes on disk
+    # must be identical to the sealed line, and must still pass the
+    # gate. A partial or mangled write is a hard failure, never a
+    # silent submission of the wrong text.
+    written = out.read_text(encoding="utf-8")
+    if written != TAGLINE:
+        raise ValueError("output file does not match the sealed tagline")
+    check_gate(written)
     print(TAGLINE)
 
 
